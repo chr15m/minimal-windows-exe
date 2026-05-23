@@ -1,0 +1,215 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Collections.Generic;
+using System.Windows.Forms;
+using System.Drawing;
+using System.Threading;
+using System.Diagnostics;
+
+class Program {
+    private static HttpListener listener;
+    private static NotifyIcon notifyIcon;
+    private static Thread serverThread;
+    private static int port = 8000;
+
+    [STAThread]
+    static void Main() {
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+
+        // Start HTTP server on a background thread
+        serverThread = new Thread(StartServer);
+        serverThread.IsBackground = true;
+        serverThread.Start();
+
+        // Create System Tray Icon
+        notifyIcon = new NotifyIcon();
+        notifyIcon.Text = "Local Web Server (Port " + port + ")";
+        
+        try {
+            string icoPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app.ico");
+            if (File.Exists(icoPath)) {
+                notifyIcon.Icon = new Icon(icoPath);
+            } else {
+                notifyIcon.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            }
+        } catch {
+            notifyIcon.Icon = SystemIcons.Application;
+        }
+
+        // Context Menu
+        ContextMenu contextMenu = new ContextMenu();
+        contextMenu.MenuItems.Add("Open Localhost", (s, e) => {
+            try {
+                Process.Start("http://localhost:" + port + "/");
+            } catch (Exception ex) {
+                MessageBox.Show("Error opening browser: " + ex.Message);
+            }
+        });
+        contextMenu.MenuItems.Add("-");
+        contextMenu.MenuItems.Add("Exit", (s, e) => ExitApplication());
+
+        notifyIcon.ContextMenu = contextMenu;
+        notifyIcon.Visible = true;
+
+        SplashForm splash = new SplashForm(port);
+        splash.Show();
+
+        Application.Run();
+    }
+
+    static void StartServer() {
+        listener = new HttpListener();
+        try {
+            listener.Prefixes.Add("http://*:" + port + "/");
+            listener.Start();
+        } catch (Exception ex) {
+            MessageBox.Show(
+                "Error starting listener: " + ex.Message + 
+                "\n\nNote: Binding to '*' requires Admin privileges.",
+                "Server Error",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error
+            );
+            ExitApplication();
+            return;
+        }
+
+        Dictionary<string, string> mimeTypes = 
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
+                { ".html", "text/html; charset=utf-8" },
+                { ".css",  "text/css; charset=utf-8" },
+                { ".js",   "application/javascript; charset=utf-8" },
+                { ".json", "application/json; charset=utf-8" },
+                { ".png",  "image/png" },
+                { ".jpg",  "image/jpeg" },
+                { ".jpeg", "image/jpeg" },
+                { ".gif",  "image/gif" },
+                { ".svg",  "image/svg+xml" }
+            };
+
+        string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+
+        try {
+            while (listener.IsListening) {
+                HttpListenerContext context = listener.GetContext();
+                HttpListenerRequest request = context.Request;
+                HttpListenerResponse response = context.Response;
+
+                string hostName = request.Url.Host;
+                string currentBaseDir = baseDir;
+
+                Match match = Regex.Match(hostName, @"^([^.]+)\.localhost$");
+                if (match.Success) {
+                    string subdomain = match.Groups[1].Value;
+                    if (subdomain != "www") {
+                        currentBaseDir = Path.Combine(baseDir, subdomain);
+                    }
+                }
+
+                string urlPath = request.Url.LocalPath.TrimStart('/');
+                if (string.IsNullOrEmpty(urlPath)) {
+                    urlPath = "index.html";
+                }
+
+                string filePath = Path.Combine(currentBaseDir, urlPath);
+
+                if (File.Exists(filePath)) {
+                    string ext = Path.GetExtension(filePath);
+                    string contentType = "application/octet-stream";
+                    if (mimeTypes.ContainsKey(ext)) {
+                        contentType = mimeTypes[ext];
+                    }
+                    response.ContentType = contentType;
+
+                    try {
+                        byte[] bytes = File.ReadAllBytes(filePath);
+                        response.ContentLength64 = bytes.Length;
+                        response.OutputStream.Write(bytes, 0, bytes.Length);
+                    } catch (Exception ex) {
+                        response.StatusCode = 500;
+                        byte[] bytes = Encoding.UTF8.GetBytes(
+                            "500 Internal Error: " + ex.Message
+                        );
+                        response.ContentType = "text/plain; charset=utf-8";
+                        response.ContentLength64 = bytes.Length;
+                        response.OutputStream.Write(bytes, 0, bytes.Length);
+                    }
+                } else {
+                    response.StatusCode = 404;
+                    byte[] bytes = Encoding.UTF8.GetBytes("404 Not Found");
+                    response.ContentType = "text/plain; charset=utf-8";
+                    response.ContentLength64 = bytes.Length;
+                    response.OutputStream.Write(bytes, 0, bytes.Length);
+                }
+                response.Close();
+            }
+        } catch {
+            // Ignore exceptions on shutdown
+        }
+    }
+
+    static void ExitApplication() {
+        if (listener != null && listener.IsListening) {
+            listener.Stop();
+        }
+        if (notifyIcon != null) {
+            notifyIcon.Visible = false;
+            notifyIcon.Dispose();
+        }
+        Application.Exit();
+    }
+}
+
+class SplashForm : Form {
+    public SplashForm(int port) {
+        this.Text = "Local Web Server";
+        this.Size = new Size(420, 260);
+        this.FormBorderStyle = FormBorderStyle.FixedDialog;
+        this.MaximizeBox = false;
+        this.MinimizeBox = false;
+        this.StartPosition = FormStartPosition.CenterScreen;
+        this.BackColor = Color.White;
+
+        try {
+            this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        } catch {
+            this.Icon = SystemIcons.Application;
+        }
+
+        Label titleLabel = new Label();
+        titleLabel.Text = "Hi! 👋";
+        titleLabel.Font = new Font("Segoe UI", 18, FontStyle.Bold);
+        titleLabel.ForeColor = Color.FromArgb(0, 112, 243);
+        titleLabel.Location = new Point(25, 20);
+        titleLabel.Size = new Size(370, 40);
+
+        Label descLabel = new Label();
+        descLabel.Text = "Your local web server is now running on http://localhost:" + port + "\n\n" +
+                         "You can manage the server, open localhost, or exit anytime from the system tray icon (notification bar) in the bottom-right corner of your screen.";
+        descLabel.Font = new Font("Segoe UI", 10);
+        descLabel.Location = new Point(25, 70);
+        descLabel.Size = new Size(350, 100);
+
+        Button btnClose = new Button();
+        btnClose.Text = "Got it!";
+        btnClose.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+        btnClose.BackColor = Color.FromArgb(0, 112, 243);
+        btnClose.ForeColor = Color.White;
+        btnClose.FlatStyle = FlatStyle.Flat;
+        btnClose.FlatAppearance.BorderSize = 0;
+        btnClose.Location = new Point(275, 170);
+        btnClose.Size = new Size(100, 35);
+        btnClose.Cursor = Cursors.Hand;
+        btnClose.Click += (s, e) => this.Close();
+
+        this.Controls.Add(titleLabel);
+        this.Controls.Add(descLabel);
+        this.Controls.Add(btnClose);
+
+        this.AcceptButton = btnClose;
+    }
+}

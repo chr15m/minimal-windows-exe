@@ -12,11 +12,12 @@ if not exist "%CSC_PATH%" (
     exit /b 1
 )
 
-echo Compiling wrapper.cs into serve.exe...
+echo Compiling server.cs into serve.exe...
+set "REFS=/reference:System.Windows.Forms.dll /reference:System.Drawing.dll"
 if exist "app.ico" (
-    "%CSC_PATH%" /target:winexe /win32icon:app.ico /reference:System.Windows.Forms.dll /out:serve.exe wrapper.cs
+    "%CSC_PATH%" /target:winexe /win32icon:app.ico %REFS% /out:serve.exe server.cs
 ) else (
-    "%CSC_PATH%" /target:winexe /reference:System.Windows.Forms.dll /out:serve.exe wrapper.cs
+    "%CSC_PATH%" /target:winexe %REFS% /out:serve.exe server.cs
 )
 
 if %errorlevel% equ 0 (
@@ -26,4 +27,3 @@ if %errorlevel% equ 0 (
 )
 
 popd
-pause
