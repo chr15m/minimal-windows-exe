@@ -31,8 +31,43 @@ class Program {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
 
-        // Start HTTP server on a background thread
-        serverThread = new Thread(StartServer);
+        // Initialize and start listener on main thread to catch port-in-use early
+        listener = new HttpListener();
+        try {
+            listener.Prefixes.Add("http://*:" + port + "/");
+            listener.Start();
+        } catch (Exception ex) {
+            HttpListenerException hle = ex as HttpListenerException;
+            bool portInUse = false;
+            if (hle != null) {
+                int code = hle.ErrorCode;
+                if (code == 183 || code == 32 || code == 10048 || hle.Message.IndexOf("already in use", StringComparison.OrdinalIgnoreCase) >= 0) {
+                    portInUse = true;
+                }
+            }
+
+            if (portInUse) {
+                MessageBox.Show(
+                    "Could not start the server because port " + port + " is already in use.\n\n" +
+                    "This usually means another copy of this server is already running, or another application is using that port.",
+                    "Port Already in Use",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning
+                );
+            } else {
+                MessageBox.Show(
+                    "Error starting listener: " + ex.Message + 
+                    "\n\nNote: Binding to '*' requires Admin privileges.",
+                    "Server Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error
+                );
+            }
+            return;
+        }
+
+        // Start HTTP server request loop on a background thread
+        serverThread = new Thread(RunServerLoop);
         serverThread.IsBackground = true;
         serverThread.Start();
 
@@ -84,23 +119,7 @@ class Program {
         Application.Run();
     }
 
-    static void StartServer() {
-        listener = new HttpListener();
-        try {
-            listener.Prefixes.Add("http://*:" + port + "/");
-            listener.Start();
-        } catch (Exception ex) {
-            MessageBox.Show(
-                "Error starting listener: " + ex.Message + 
-                "\n\nNote: Binding to '*' requires Admin privileges.",
-                "Server Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error
-            );
-            ExitApplication();
-            return;
-        }
-
+    static void RunServerLoop() {
         Dictionary<string, string> mimeTypes = 
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
                 { ".html", "text/html; charset=utf-8" },
