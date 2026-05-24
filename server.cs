@@ -267,12 +267,12 @@ class Program {
 class SplashForm : Form {
     public SplashForm(int port) {
         this.Text = "Local Web Server";
-        this.Size = new Size(420, 260);
+        this.Size = new Size(420, 240);
         this.FormBorderStyle = FormBorderStyle.FixedDialog;
         this.MaximizeBox = false;
         this.MinimizeBox = false;
         this.StartPosition = FormStartPosition.CenterScreen;
-        this.BackColor = Color.White;
+        this.BackColor = Color.FromArgb(22, 22, 22);
 
         try {
             string icoPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app.ico");
@@ -285,33 +285,26 @@ class SplashForm : Form {
             this.Icon = SystemIcons.Application;
         }
 
-        Label titleLabel = new Label();
-        titleLabel.Text = "Hi! 👋";
-        titleLabel.Font = new Font("Segoe UI", 18, FontStyle.Bold);
-        titleLabel.ForeColor = Color.FromArgb(0, 112, 243);
-        titleLabel.Location = new Point(25, 20);
-        titleLabel.Size = new Size(370, 40);
-
         Label descLabel = new Label();
         descLabel.Text = "Your local web server is now running on http://localhost:" + port + "\n\n" +
                          "You can manage the server, open localhost, or exit anytime from the system tray icon (notification bar) in the bottom-right corner of your screen.";
         descLabel.Font = new Font("Segoe UI", 10);
-        descLabel.Location = new Point(25, 70);
-        descLabel.Size = new Size(350, 100);
+        descLabel.ForeColor = Color.FromArgb(232, 228, 216);
+        descLabel.Location = new Point(25, 25);
+        descLabel.Size = new Size(350, 120);
 
         Button btnClose = new Button();
         btnClose.Text = "Got it!";
         btnClose.Font = new Font("Segoe UI", 10, FontStyle.Bold);
-        btnClose.BackColor = Color.FromArgb(0, 112, 243);
-        btnClose.ForeColor = Color.White;
+        btnClose.BackColor = Color.FromArgb(232, 228, 216);
+        btnClose.ForeColor = Color.FromArgb(22, 22, 22);
         btnClose.FlatStyle = FlatStyle.Flat;
         btnClose.FlatAppearance.BorderSize = 0;
-        btnClose.Location = new Point(275, 170);
+        btnClose.Location = new Point(275, 155);
         btnClose.Size = new Size(100, 35);
         btnClose.Cursor = Cursors.Hand;
         btnClose.Click += (s, e) => this.Close();
 
-        this.Controls.Add(titleLabel);
         this.Controls.Add(descLabel);
         this.Controls.Add(btnClose);
 
