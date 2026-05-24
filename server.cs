@@ -256,7 +256,12 @@ class SplashForm : Form {
         this.BackColor = Color.White;
 
         try {
-            this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            string icoPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "app.ico");
+            if (File.Exists(icoPath)) {
+                this.Icon = new Icon(icoPath);
+            } else {
+                this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            }
         } catch {
             this.Icon = SystemIcons.Application;
         }
