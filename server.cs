@@ -15,6 +15,7 @@ class Program {
     private static NotifyIcon notifyIcon;
     private static Thread serverThread;
     private static int port = 8000;
+    private static SplashForm activeSplash;
 
     [STAThread]
     static void Main(string[] args) {
@@ -111,9 +112,15 @@ class Program {
         notifyIcon.ContextMenu = contextMenu;
         notifyIcon.Visible = true;
 
+        notifyIcon.Click += (s, e) => {
+            MouseEventArgs me = e as MouseEventArgs;
+            if (me == null || me.Button == MouseButtons.Left) {
+                ShowSplash();
+            }
+        };
+
         if (!silent) {
-            SplashForm splash = new SplashForm(port);
-            splash.Show();
+            ShowSplash();
         }
 
         Application.Run();
@@ -230,6 +237,18 @@ class Program {
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Error
             );
+        }
+    }
+
+    private static void ShowSplash() {
+        if (activeSplash == null || activeSplash.IsDisposed) {
+            activeSplash = new SplashForm(port);
+            activeSplash.Show();
+        } else {
+            if (activeSplash.WindowState == FormWindowState.Minimized) {
+                activeSplash.WindowState = FormWindowState.Normal;
+            }
+            activeSplash.Activate();
         }
     }
 
