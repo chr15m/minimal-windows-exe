@@ -103,11 +103,19 @@ class Program {
             bool newState = !startupMenuItem.Checked;
             SetStartup(newState);
             startupMenuItem.Checked = IsStartupEnabled();
+            if (activeSplash != null && !activeSplash.IsDisposed) {
+                activeSplash.RefreshStartupCheck();
+            }
         };
         contextMenu.MenuItems.Add(startupMenuItem);
 
         contextMenu.MenuItems.Add("-");
         contextMenu.MenuItems.Add("Exit", (s, e) => ExitApplication());
+
+        // Keep the tray menu checkbox in sync with registry changes from SplashForm
+        contextMenu.Popup += (s, e) => {
+            startupMenuItem.Checked = IsStartupEnabled();
+        };
 
         notifyIcon.ContextMenu = contextMenu;
         notifyIcon.Visible = true;
@@ -201,7 +209,7 @@ class Program {
         }
     }
 
-    private static bool IsStartupEnabled() {
+    public static bool IsStartupEnabled() {
         try {
             using (RegistryKey key = Registry.CurrentUser.OpenSubKey(
                 @"Software\Microsoft\Windows\CurrentVersion\Run", false)) {
@@ -218,7 +226,7 @@ class Program {
         return false;
     }
 
-    private static void SetStartup(bool enable) {
+    public static void SetStartup(bool enable) {
         try {
             using (RegistryKey key = Registry.CurrentUser.OpenSubKey(
                 @"Software\Microsoft\Windows\CurrentVersion\Run", true)) {
@@ -252,7 +260,7 @@ class Program {
         }
     }
 
-    static void ExitApplication() {
+    public static void ExitApplication() {
         if (listener != null && listener.IsListening) {
             listener.Stop();
         }
@@ -265,9 +273,12 @@ class Program {
 }
 
 class SplashForm : Form {
+    private CheckBox chkStartup;
+    private bool isUpdating = false;
+
     public SplashForm(int port) {
         this.Text = "Local Web Server";
-        this.Size = new Size(420, 240);
+        this.Size = new Size(440, 290);
         this.FormBorderStyle = FormBorderStyle.FixedDialog;
         this.MaximizeBox = false;
         this.MinimizeBox = false;
@@ -285,13 +296,57 @@ class SplashForm : Form {
             this.Icon = SystemIcons.Application;
         }
 
-        Label descLabel = new Label();
+        LinkLabel descLabel = new LinkLabel();
         descLabel.Text = "Your local web server is now running on http://localhost:" + port + "\n\n" +
                          "You can manage the server, open localhost, or exit anytime from the system tray icon (notification bar) in the bottom-right corner of your screen.";
         descLabel.Font = new Font("Segoe UI", 10);
         descLabel.ForeColor = Color.FromArgb(232, 228, 216);
+        descLabel.LinkColor = Color.FromArgb(0, 112, 243);
+        descLabel.ActiveLinkColor = Color.FromArgb(0, 81, 162);
+        descLabel.VisitedLinkColor = Color.FromArgb(0, 112, 243);
         descLabel.Location = new Point(25, 25);
-        descLabel.Size = new Size(350, 120);
+        descLabel.Size = new Size(370, 120);
+
+        string url = "http://localhost:" + port + "/";
+        int linkStart = descLabel.Text.IndexOf("http://");
+        int linkLength = ("http://localhost:" + port).Length;
+        if (linkStart >= 0) {
+            descLabel.Links.Add(linkStart, linkLength, url);
+        }
+        descLabel.LinkClicked += (s, e) => {
+            try {
+                Process.Start(e.Link.LinkData.ToString());
+            } catch (Exception ex) {
+                MessageBox.Show("Error opening browser: " + ex.Message);
+            }
+        };
+
+        chkStartup = new CheckBox();
+        chkStartup.Text = "Run at Startup";
+        chkStartup.Font = new Font("Segoe UI", 10);
+        chkStartup.ForeColor = Color.FromArgb(232, 228, 216);
+        chkStartup.Location = new Point(25, 155);
+        chkStartup.Size = new Size(200, 25);
+        chkStartup.Checked = Program.IsStartupEnabled();
+        chkStartup.CheckedChanged += (s, e) => {
+            if (!isUpdating) {
+                Program.SetStartup(chkStartup.Checked);
+            }
+        };
+
+        Button btnShutdown = new Button();
+        btnShutdown.Text = "Shutdown";
+        btnShutdown.Font = new Font("Segoe UI", 10, FontStyle.Bold);
+        btnShutdown.BackColor = Color.FromArgb(120, 40, 40);
+        btnShutdown.ForeColor = Color.White;
+        btnShutdown.FlatStyle = FlatStyle.Flat;
+        btnShutdown.FlatAppearance.BorderSize = 0;
+        btnShutdown.Location = new Point(25, 195);
+        btnShutdown.Size = new Size(100, 35);
+        btnShutdown.Cursor = Cursors.Hand;
+        btnShutdown.Click += (s, e) => {
+            Program.ExitApplication();
+        };
 
         Button btnClose = new Button();
         btnClose.Text = "Got it!";
@@ -300,14 +355,29 @@ class SplashForm : Form {
         btnClose.ForeColor = Color.FromArgb(22, 22, 22);
         btnClose.FlatStyle = FlatStyle.Flat;
         btnClose.FlatAppearance.BorderSize = 0;
-        btnClose.Location = new Point(275, 155);
+        btnClose.Location = new Point(295, 195);
         btnClose.Size = new Size(100, 35);
         btnClose.Cursor = Cursors.Hand;
         btnClose.Click += (s, e) => this.Close();
 
         this.Controls.Add(descLabel);
+        this.Controls.Add(chkStartup);
+        this.Controls.Add(btnShutdown);
         this.Controls.Add(btnClose);
 
         this.AcceptButton = btnClose;
+    }
+
+    public void RefreshStartupCheck() {
+        if (chkStartup != null) {
+            isUpdating = true;
+            chkStartup.Checked = Program.IsStartupEnabled();
+            isUpdating = false;
+        }
+    }
+
+    protected override void OnActivated(EventArgs e) {
+        base.OnActivated(e);
+        RefreshStartupCheck();
     }
 }
