@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using System.Drawing;
 using System.Threading;
 using System.Diagnostics;
+using Microsoft.Win32;
 
 class Program {
     private static HttpListener listener;
@@ -16,7 +17,17 @@ class Program {
     private static int port = 8000;
 
     [STAThread]
-    static void Main() {
+    static void Main(string[] args) {
+        bool silent = false;
+        if (args != null) {
+            foreach (string arg in args) {
+                if (arg.Equals("--silent", StringComparison.OrdinalIgnoreCase)) {
+                    silent = true;
+                    break;
+                }
+            }
+        }
+
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
 
@@ -49,14 +60,26 @@ class Program {
                 MessageBox.Show("Error opening browser: " + ex.Message);
             }
         });
+
+        MenuItem startupMenuItem = new MenuItem("Run at Startup");
+        startupMenuItem.Checked = IsStartupEnabled();
+        startupMenuItem.Click += (s, e) => {
+            bool newState = !startupMenuItem.Checked;
+            SetStartup(newState);
+            startupMenuItem.Checked = IsStartupEnabled();
+        };
+        contextMenu.MenuItems.Add(startupMenuItem);
+
         contextMenu.MenuItems.Add("-");
         contextMenu.MenuItems.Add("Exit", (s, e) => ExitApplication());
 
         notifyIcon.ContextMenu = contextMenu;
         notifyIcon.Visible = true;
 
-        SplashForm splash = new SplashForm(port);
-        splash.Show();
+        if (!silent) {
+            SplashForm splash = new SplashForm(port);
+            splash.Show();
+        }
 
         Application.Run();
     }
@@ -149,6 +172,45 @@ class Program {
             }
         } catch {
             // Ignore exceptions on shutdown
+        }
+    }
+
+    private static bool IsStartupEnabled() {
+        try {
+            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Run", false)) {
+                if (key != null) {
+                    object val = key.GetValue("LocalWebServer");
+                    if (val != null) {
+                        string valStr = val.ToString();
+                        return valStr.IndexOf(Application.ExecutablePath, StringComparison.OrdinalIgnoreCase) >= 0 &&
+                               valStr.IndexOf("--silent", StringComparison.OrdinalIgnoreCase) >= 0;
+                    }
+                }
+            }
+        } catch { }
+        return false;
+    }
+
+    private static void SetStartup(bool enable) {
+        try {
+            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Run", true)) {
+                if (key != null) {
+                    if (enable) {
+                        key.SetValue("LocalWebServer", "\"" + Application.ExecutablePath + "\" --silent");
+                    } else {
+                        key.DeleteValue("LocalWebServer", false);
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            MessageBox.Show(
+                "Error setting startup option: " + ex.Message,
+                "Error",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Error
+            );
         }
     }
 
