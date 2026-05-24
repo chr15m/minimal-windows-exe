@@ -349,7 +349,7 @@ class SplashForm : Form {
         };
 
         Button btnClose = new Button();
-        btnClose.Text = "Got it!";
+        btnClose.Text = "Ok";
         btnClose.Font = new Font("Segoe UI", 10, FontStyle.Bold);
         btnClose.BackColor = Color.FromArgb(232, 228, 216);
         btnClose.ForeColor = Color.FromArgb(22, 22, 22);
