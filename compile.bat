@@ -2,6 +2,20 @@
 setlocal enabledelayedexpansion
 pushd "%~dp0"
 
+if "%1"=="clean" goto do_clean
+if "%1"=="--clean" goto do_clean
+if "%1"=="/clean" goto do_clean
+goto skip_clean
+
+:do_clean
+echo Cleaning .ico and .exe files...
+del *.ico 2>nul
+del *.exe 2>nul
+popd
+exit /b 0
+
+:skip_clean
+
 set "CSC_PATH=%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if not exist "%CSC_PATH%" (
     set "CSC_PATH=%SystemRoot%\Microsoft.NET\Framework\v4.0.30319\csc.exe"
