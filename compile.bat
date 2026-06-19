@@ -37,9 +37,6 @@ for %%F in (*.cs) do (
     if "%%~nF"=="hello-cli" (
         set "TARGET=/target:exe"
     )
-    if "%%~nF"=="hello-systray" (
-        set "TARGET=/target:exe"
-    )
     if "%%~nF"=="server" (
         set "OUT_NAME=serve.exe"
     )
