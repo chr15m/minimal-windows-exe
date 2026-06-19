@@ -23,7 +23,11 @@ class Program {
         Application.SetCompatibleTextRenderingDefault(false);
 
         notifyIcon = new NotifyIcon();
-        notifyIcon.Icon = SystemIcons.Application;
+        try {
+            notifyIcon.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        } catch {
+            notifyIcon.Icon = SystemIcons.Application;
+        }
         notifyIcon.Text = "Hello Systray";
 
         ContextMenu contextMenu = new ContextMenu();
@@ -139,8 +143,10 @@ class HelloForm : Form {
         this.BackColor = Color.FromArgb(22, 22, 22);
 
         try {
+            this.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        } catch {
             this.Icon = SystemIcons.Application;
-        } catch {}
+        }
 
         Label label = new Label();
         label.Text = "Hello World!";

@@ -9,6 +9,11 @@ class Program {
         form.Text = "Hello Window";
         form.Size = new Size(300, 200);
         form.StartPosition = FormStartPosition.CenterScreen;
+        try {
+            form.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        } catch {
+            form.Icon = SystemIcons.Application;
+        }
 
         Label label = new Label();
         label.Text = "Hello World!";
